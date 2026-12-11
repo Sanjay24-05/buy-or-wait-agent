@@ -44,7 +44,7 @@ Validation rules:
   - It must be active: the last occurrence is no older than 1.5 × the cadence.
   - It is projected on its cadence at its last amount.
 - **Salary:** projected from history. A scheduled salary row replaces the projected occurrence within half a cadence of it. Messages may stop it, change its amount or move its date.
-- **Variable spending:** debit categories that aren't a steady stream and have at least 4 events in the last 90 days are charged evenly every day. Methods are `max3` (the highest of three 30-day totals), `mean90` and `last30`; it's a configuration toggle. **The default is `mean90`, adopted at m1:** it gains 3 plans, 3 methods and 1 status over `max3` on the samples (see `code/evaluation/baseline.md`).
+- **Variable spending:** debit categories that aren't a steady stream and have at least 4 events in the last 90 days are charged evenly every day. Methods are `max3` (the highest of three 30-day totals), `mean90` and `last30`; it's a configuration toggle. **The default is `mean90`, chosen over `max3` despite the spec's "forecast essential variable spending conservatively" guidance, because it measured +3 plan and +3 method on the samples. Adopted at m1:** it gains 3 plans, 3 methods and 1 status over `max3` on the samples (see `code/evaluation/baseline.md`).
 - **Pending debits:** reserved on their settlement date (`pending_mode=reserve`; `in_balance` stays as a toggle).
 - Spike result before any evidence was applied: about 12–13% mean relative error on `amount_safe_to_pay`, and 14–15 of 25 earliest dates matched.
 
@@ -129,6 +129,13 @@ The cost uses Gemini **paid-tier** prices, so the report shows what the run woul
 - Deterministic templates, one per method, plus at most one clause about the evidence that changed the forecast.
 - "Leaves at least X" uses `minimum_balance_to_keep`, which matches the samples.
 - Spending changes are named by the event's description.
+
+## Calibration notes (m1 amount diagnostic, 2026-12-11)
+- **Rounding hypothesis rejected.** No floor or round rule at 1/10/100/1000, or at 2–4 significant figures, matches more than 2 samples.
+- **Clean-sample errors point to the salary stream:**
+  - request_01: a raised salary appears only on a scheduled row, so no stream is detected and income is missing (we're 68% too low).
+  - request_05: the last salary row is "Final employer pay", but we keep projecting it (we're 95% too high).
+- Queued for after the evidence agent.
 
 ## Output number formats (from the samples)
 - `amount_safe_to_pay`: shortest decimal form (`25256`, `603.3`, `87170.56`).
