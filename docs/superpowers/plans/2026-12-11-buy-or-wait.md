@@ -70,7 +70,7 @@
 **Interfaces:**
 - `output.format_amount(x: float) -> str` and `output.format_plan_amount(x: float) -> str`.
 - `output.OutputRow` (a dataclass with the 8 columns, all `str`). `output.write_rows(rows: list[OutputRow], path: Path) -> None` writes the exact header and preserves request order.
-- `validator.check_row(row: OutputRow, req: Request, profile: Profile, options: list[Option]) -> list[str]` returns a list of human-readable violations; empty means valid.
+- `validator.check_row(row: OutputRow, req: Request, profile: Profile, options: list[Option], events: list[Event]) -> list[str]` (the events are needed to check spending changes) returns a list of human-readable violations; empty means valid.
 - `score.score(pred: dict[str, OutputRow], gold: list[dict[str, str]]) -> ScoreReport`. `ScoreReport` has, per column: `exact` (count), plus `amount_within_1` and `amount_mean_rel_err`, plus per-sample diffs.
 - CLI: `python code/evaluation/score.py PRED_CSV [--snapshot DIR]` prints the column table. With `--snapshot`, it saves the evaluation output and diffs it against the previous snapshot (number of rows changed per column).
 

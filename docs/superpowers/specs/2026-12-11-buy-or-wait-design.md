@@ -44,7 +44,7 @@ Validation rules:
   - It must be active: the last occurrence is no older than 1.5 × the cadence.
   - It is projected on its cadence at its last amount.
 - **Salary:** projected from history. A scheduled salary row replaces the projected occurrence within half a cadence of it. Messages may stop it, change its amount or move its date.
-- **Variable spending:** debit categories that aren't a steady stream and have at least 4 events in the last 90 days are charged evenly every day. Methods are `max3` (the highest of three 30-day totals, the default), `mean90` and `last30`; it's a configuration toggle.
+- **Variable spending:** debit categories that aren't a steady stream and have at least 4 events in the last 90 days are charged evenly every day. Methods are `max3` (the highest of three 30-day totals), `mean90` and `last30`; it's a configuration toggle. **The default is `mean90`, adopted at m1:** it gains 3 plans, 3 methods and 1 status over `max3` on the samples (see `code/evaluation/baseline.md`).
 - **Pending debits:** reserved on their settlement date (`pending_mode=reserve`; `in_balance` stays as a toggle).
 - Spike result before any evidence was applied: about 12–13% mean relative error on `amount_safe_to_pay`, and 14–15 of 25 earliest dates matched.
 
@@ -86,7 +86,16 @@ Validation rules:
 - Candidates are expenses that aren't fixed, whose category is in the user's stop or reduce list, and that aren't protected. A change references the most recent settled occurrence of the expense.
 - `reduce_to` uses `minimum_allowed_amount`.
 - `stop` is allowed for stoppable events and `reduce_to` for reducible ones; for `reducible_or_stoppable` events both are searched.
-- Try every combination of up to 3 changes. Choose the fewest changes, then the smallest total cut, preferring reduce on a tie, then the lowest event ID.
+- Try every combination of up to 3 changes.
+- **Ordering (revised 2026-12-11):** smallest total cut first (the reduction in projected outflow over the 90-day forecast, i.e. the monthly cut × 3), then fewest changes, then preferring reduce on a tie (fewer stops), then the lowest event ID.
+  - *Rationale:* this minimizes disruption to the user, and it matches request_21's gold: `stop:event_1815|reduce_to:event_1816:23.50` cuts 34.50 a month, against 47 for stopping event_1816 alone.
+  - request_06 has a single candidate. request_11's gold is consistent with either order, provided an item needs an occurrence in the last 90 days to count.
+  - The earlier order (fewest changes first) stays as the toggle `changes.ORDER = "fewest_first"`.
+- **How a change is applied:** a change edits the history of one flexible item (same user, description and category). `stop` sets its settled rows to 0, and `reduce_to` caps them at `minimum_allowed_amount`. Streams and variable spend are then re-detected. That way a monthly subscription (a stream) and an item inside variable spend are handled the same way.
+- **Plans with changes:** these can only be `full_payment` today or a supplied installment plan. The contract pins `wait` and `partial_payment` to `earliest_date_for_full_payment`, which is defined without changes, so those two methods can't use changes. All three gold samples with changes are `full_payment`.
+- **Edit restriction:** only rows flagged flexible (`stoppable`/`reducible`/`reducible_or_stoppable` as the action requires), in a category the user permits for that action and not protected, are edited (`changes.editable`). The path can't modify arbitrary history.
+- **Where the gold goes beyond the spec (request_11):** the gold changes `event_989` ("Weekend food delivery", dining, reducible), which has only 2 occurrences, 126 days apart. It isn't a recurring stream by our detector (Q3), so the spec's "only recurring expenses marked as flexible" rule would exclude it. We accept items with at least 2 settled occurrences in the 180-day lookback. Their cost sits inside the category's variable spend, which is why the change works through history edit plus re-detection.
+- **Known gap (Task 8):** with the `max3` variable method, a change only lowers the forecast if the item falls in the highest 30-day window. event_989 doesn't, so its modelled cut is 0.
 
 ### D7 — images
 - A vision model returns the raw text it read, the chosen total (preferring Total, Balance Due or Grand Total over a subtotal), the currency and its confidence.
